@@ -16,6 +16,34 @@
 - **每个实体都有记忆**:每颗心和博士都维护着自己的 `memory.md`,由它们自己书写
 - **角色之间彼此隔绝**:每颗心只知道你写给它的信;博士能照看所有人设,却永远读不到任何信
 
+## 它长什么样
+
+> 以下截图里的角色与回信,都是应用真实运行的产物。
+
+向博士描述你想要的存在,一颗心就此醒来:
+
+![博士的房间](docs/screenshots/hakase.png)
+
+在一张有横线的信纸上写信:
+
+![写信](docs/screenshots/compose.png)
+
+寄出之后,这封信就不再属于你了:
+
+![寄出](docs/screenshots/sent-ritual.png)
+
+第二天,她读了信,回给你一封可以留住的:
+
+![回信](docs/screenshots/reply.png)
+
+寄出的信在封缄期里只剩一行日期和字数:
+
+![封缄中的信](docs/screenshots/letters-sealed.png)
+
+首页,每一颗心一张卡片:
+
+![首页](docs/screenshots/home.png)
+
 ## 运行
 
 ```bash
