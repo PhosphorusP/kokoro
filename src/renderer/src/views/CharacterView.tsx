@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CharacterDetail } from '@shared/types'
+import { nextDeliveryInstant } from '@shared/deliveryTime'
 import { onAgentEvent } from '../bus'
 import { renderMarkdown } from '../markdown'
-import { daysUntil, formatDate, formatDateTime } from '../time'
+import { daysUntil, describeInstant, formatDate, formatDateTime } from '../time'
 
 interface Props {
   characterId: string
@@ -18,6 +19,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
   const [justSent, setJustSent] = useState(false)
   const [replying, setReplying] = useState(false)
   const [debugMode, setDebugMode] = useState(false)
+  const [deliveryTimes, setDeliveryTimes] = useState<string[]>([])
   const [openLetterId, setOpenLetterId] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -35,6 +37,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
       if (next.replies.some((reply) => reply.isNew)) setTab('replies')
       const settings = await window.kokoro.getSettings()
       setDebugMode(settings.debugMode)
+      setDeliveryTimes(settings.deliveryTimes)
     })()
   }, [characterId])
 
@@ -70,6 +73,8 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
 
   const { meta } = detail
   const newReplies = detail.replies.filter((reply) => reply.isNew).length
+  const nextDelivery =
+    deliveryTimes.length > 0 ? describeInstant(nextDeliveryInstant(deliveryTimes)) : '明天'
 
   return (
     <div className="view character-view" style={{ ['--accent' as string]: meta.color }}>
@@ -119,7 +124,9 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
                 ✉
               </div>
               <p>信寄出了。你没法再打开它了。</p>
-              <p className="sent-ritual-sub">明天,{meta.name} 会读到。</p>
+              <p className="sent-ritual-sub">
+                {nextDelivery},{meta.name} 会读到。
+              </p>
               <button className="primary-button" onClick={() => setJustSent(false)}>
                 好
               </button>
@@ -154,7 +161,9 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
           {detail.replies.length === 0 ? (
             <div className="empty-state">
               <p>还没有回信。</p>
-              <p className="empty-state-sub">写下第一封信,{meta.name} 明天会回给你。</p>
+              <p className="empty-state-sub">
+                写下第一封信,{meta.name} 会在{nextDelivery}回给你。
+              </p>
             </div>
           ) : (
             detail.replies.map((reply) => (

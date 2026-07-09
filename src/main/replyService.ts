@@ -58,7 +58,7 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
     '=== 你要做的事 ===',
     '1. 用 bash 读完 /letters/pending/ 里的每一封信。',
     '2. 如果需要,翻阅 /letters/answered/ 和 /replies/ 回忆过去的往来。',
-    '3. 认真想一想,然后调用 send_reply 工具寄出你的回信(一次、且只能一次)。这是一封隔夜的回信,像一个真的读了信、想了一晚上的人写的。',
+    '3. 认真想一想,然后调用 send_reply 工具寄出你的回信(一次、且只能一次)。信寄出后隔了一段时间才送到你手上;你的回信应该像一个真的读了信、认真想了许久的人写的。',
     '4. 寄出回信之后,把值得记住的事写进 /mind/memory.md(用 bash 重写或追加),再简单说一句你做完了。',
     '',
     '=== 写回信的原则 ===',
@@ -76,7 +76,7 @@ export interface ReplyRunSummary {
 
 /**
  * 检查并生成回信。
- * 常规规则:只送达写于今天之前的信(隔夜);force 时立即送达全部。
+ * 常规规则:只送达已过送达时间点(settings.deliveryTimes)的信;force 时立即送达全部。
  */
 export async function runReplyIfDue(
   characterId: string,

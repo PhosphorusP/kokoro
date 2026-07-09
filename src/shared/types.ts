@@ -8,7 +8,9 @@ export interface AppSettings {
   llm: LlmSettings
   /** 信寄出后多少天可以重新查看 */
   letterCooldownDays: number
-  /** 调试:允许立即回信(忽略隔夜规则) */
+  /** 每天的回信送达时间点,"HH:mm" 格式,至少一个 */
+  deliveryTimes: string[]
+  /** 调试:允许立即回信(忽略送达时间规则) */
   debugMode: boolean
 }
 

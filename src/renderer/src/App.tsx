@@ -24,21 +24,6 @@ export default function App(): React.JSX.Element {
     })()
   }, [refreshCharacters])
 
-  // 打开应用时,检查每个角色是否有隔夜待回的信
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      const list = await window.kokoro.listCharacters()
-      if (cancelled) return
-      for (const character of list) {
-        void window.kokoro.runReply(character.id, false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   useEffect(() => {
     return onAgentEvent(({ event }) => {
       if (event.kind === 'character-created') {

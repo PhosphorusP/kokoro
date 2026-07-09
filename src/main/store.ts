@@ -21,6 +21,7 @@ import {
   repliesDir
 } from './paths'
 import { parseDocument, renderFrontMatter } from './frontmatter'
+import { latestDeliveryInstant } from '../shared/deliveryTime'
 import { getSettings } from './settings'
 
 interface IndexData {
@@ -195,17 +196,17 @@ function moveLetters(
 
 /**
  * 送达:把"该送达"的信从 outbox 移到 pending。
- * 常规规则是隔夜送达(写于今天 0 点之前);includeToday 用于调试立即送达。
+ * 常规规则:信会在写完后的下一个「送达时间点」(设置里的 deliveryTimes)送达,
+ * 即凡写于最近一个已到达时间点之前的信都算到期;forceAll 用于调试立即送达。
  * 返回送达后 pending 中的全部信件。
  */
-export function deliverDueLetters(characterId: string, includeToday: boolean): LetterFile[] {
-  const todayStart = new Date()
-  todayStart.setHours(0, 0, 0, 0)
+export function deliverDueLetters(characterId: string, forceAll: boolean): LetterFile[] {
+  const deliveredBefore = latestDeliveryInstant(getSettings().deliveryTimes)
 
   const outbox = listLetterFiles(characterId, ['outbox'])
-  const due = includeToday
+  const due = forceAll
     ? outbox
-    : outbox.filter((letter) => new Date(letter.writtenAt).getTime() < todayStart.getTime())
+    : outbox.filter((letter) => new Date(letter.writtenAt).getTime() < deliveredBefore.getTime())
   moveLetters(
     characterId,
     due.map((letter) => letter.fileName),

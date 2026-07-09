@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type { AgentEvent, AgentScope, AppSettings } from '../shared/types'
 import { chatWithHakase, isHakaseBusy } from './hakaseService'
+import { rescheduleReplies, startReplyScheduler } from './replyScheduler'
 import { isReplying, runReplyIfDue } from './replyService'
 import { getSettings, saveSettings } from './settings'
 import {
@@ -88,7 +89,12 @@ function registerIpc(): void {
   ipcMain.handle('hakase:busy', () => isHakaseBusy())
 
   ipcMain.handle('settings:get', () => getSettings())
-  ipcMain.handle('settings:save', (_event, next: AppSettings) => saveSettings(next))
+  ipcMain.handle('settings:save', (_event, next: AppSettings) => {
+    const before = getSettings().deliveryTimes.join(',')
+    const saved = saveSettings(next)
+    if (saved.deliveryTimes.join(',') !== before) rescheduleReplies()
+    return saved
+  })
 }
 
 app.whenReady().then(() => {
@@ -103,6 +109,8 @@ app.whenReady().then(() => {
   archiveHakaseSession()
   registerIpc()
   createWindow()
+  // 启动补一次回信检查,之后每到送达时间点自动触发(整夜开着也能收到)
+  startReplyScheduler(emitAgentEvent)
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AppSettings } from '@shared/types'
+import { normalizeDeliveryTimes } from '@shared/deliveryTime'
 
 interface Props {
   onClose: () => void
@@ -21,8 +22,26 @@ export default function SettingsModal({ onClose }: Props): React.JSX.Element {
   }
 
   const save = async (): Promise<void> => {
-    await window.kokoro.saveSettings(settings)
+    const saved = await window.kokoro.saveSettings({
+      ...settings,
+      deliveryTimes: normalizeDeliveryTimes(settings.deliveryTimes)
+    })
+    setSettings(saved)
     setSaved(true)
+  }
+
+  const updateDeliveryTime = (index: number, value: string): void => {
+    const times = [...settings.deliveryTimes]
+    times[index] = value
+    update({ deliveryTimes: times })
+  }
+
+  const removeDeliveryTime = (index: number): void => {
+    update({ deliveryTimes: settings.deliveryTimes.filter((_, i) => i !== index) })
+  }
+
+  const addDeliveryTime = (): void => {
+    update({ deliveryTimes: [...settings.deliveryTimes, '21:00'] })
   }
 
   return (
@@ -52,6 +71,36 @@ export default function SettingsModal({ onClose }: Props): React.JSX.Element {
             onChange={(event) => update({ llm: { ...settings.llm, model: event.target.value } })}
           />
         </label>
+        <div className="field">
+          <span>回信送达时间(信写完后,在下一个时间点送达)</span>
+          <div className="delivery-times">
+            {settings.deliveryTimes.map((time, index) => (
+              <div className="delivery-time-row" key={index}>
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(event) => updateDeliveryTime(index, event.target.value)}
+                />
+                {settings.deliveryTimes.length > 1 && (
+                  <button
+                    type="button"
+                    className="ghost-button delivery-time-remove"
+                    onClick={() => removeDeliveryTime(index)}
+                    title="删除这个时间点"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+            {settings.deliveryTimes.length < 4 && (
+              <button type="button" className="ghost-button" onClick={addDeliveryTime}>
+                + 添加时间点
+              </button>
+            )}
+          </div>
+        </div>
+
         <label className="field">
           <span>信的封缄期(寄出后几天可以重读)</span>
           <input
