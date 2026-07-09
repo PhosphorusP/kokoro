@@ -5,10 +5,29 @@ process.env.KOKORO_DATA_ROOT = process.env.KOKORO_DATA_ROOT ?? '/tmp/kokoro-ui-t
 rmSync(process.env.KOKORO_DATA_ROOT, { recursive: true, force: true })
 
 async function main(): Promise<void> {
-  const { ensureBaseDirs, createCharacter, sendLetter, deliverDueLetters, saveReply } =
-    await import('../src/main/store')
+  const {
+    ensureBaseDirs,
+    createCharacter,
+    sendLetter,
+    deliverDueLetters,
+    saveReply,
+    saveHakaseChat,
+    archiveHakaseSession
+  } = await import('../src/main/store')
 
   ensureBaseDirs()
+
+  // 一段已归档的博士对话 + 一段当前会话
+  const earlier = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  saveHakaseChat([
+    { role: 'user', text: '我想要一个能陪我说话的笔友。', at: earlier },
+    { role: 'assistant', text: '好。说说看,你希望那是一个什么样的人?', at: earlier }
+  ])
+  archiveHakaseSession()
+  saveHakaseChat([
+    { role: 'user', text: '我又来了。', at: new Date().toISOString() },
+    { role: 'assistant', text: '欢迎回来。上次说到哪了,我翻翻记录。', at: new Date().toISOString() }
+  ])
   const meta = createCharacter({
     name: '小满',
     color: '#c2607a',

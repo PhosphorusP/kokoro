@@ -80,6 +80,14 @@ export interface HakaseMessageView {
   at: string
 }
 
+/** 一段已归档的博士对话(窗口关闭为界) */
+export interface HakaseSessionView {
+  id: string
+  startedAt: string
+  endedAt: string
+  messages: HakaseMessageView[]
+}
+
 export interface ReplyRunResult {
   started: boolean
   reason?: string

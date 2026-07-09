@@ -5,14 +5,17 @@ import type {
   CharacterDetail,
   CharacterMeta,
   HakaseMessageView,
+  HakaseSessionView,
   LetterView,
   ReplyView
 } from '../shared/types'
 import {
   characterMindDir,
   characterPersonaFile,
+  hakaseChatArchiveDir,
   hakaseChatFile,
   hakaseMindDir,
+  hakaseSessionsDir,
   indexFile,
   lettersDir,
   repliesDir
@@ -336,6 +339,12 @@ export function getCharacterDetail(characterId: string, replying: boolean): Char
 }
 
 // ---------- 博士的对话记录 ----------
+//
+// 当前会话在 chat.json,直接进博士的上下文;
+// 窗口关闭(或下次启动发现残留)即归档为两份:
+//   sessions/<name>.json  给 UI 回显
+//   chat/<name>.md        挂进博士沙箱的 /chat,供它自己翻阅
+// 归档后的对话不再进上下文。
 
 export function loadHakaseChat(): HakaseMessageView[] {
   if (!existsSync(hakaseChatFile())) return []
@@ -348,4 +357,62 @@ export function loadHakaseChat(): HakaseMessageView[] {
 
 export function saveHakaseChat(messages: HakaseMessageView[]): void {
   writeFileSync(hakaseChatFile(), JSON.stringify(messages, null, 2), 'utf8')
+}
+
+function renderSessionMarkdown(session: HakaseSessionView): string {
+  const lines = [
+    renderFrontMatter({
+      id: session.id,
+      startedAt: session.startedAt,
+      endedAt: session.endedAt
+    })
+  ]
+  for (const message of session.messages) {
+    const who = message.role === 'user' ? '来客' : '博士'
+    const at = new Date(message.at).toLocaleString('zh-CN')
+    lines.push(`[${who} · ${at}]`, message.text, '')
+  }
+  return lines.join('\n')
+}
+
+/** 把当前会话归档并清空;空会话不产生档案 */
+export function archiveHakaseSession(): void {
+  const chat = loadHakaseChat()
+  if (chat.length === 0) return
+
+  const id = shortId()
+  const startedAt = chat[0].at
+  const endedAt = chat[chat.length - 1].at
+  const fileStem = letterFileName(new Date(startedAt), id).replace(/\.md$/, '')
+  const session: HakaseSessionView = { id, startedAt, endedAt, messages: chat }
+
+  mkdirSync(hakaseSessionsDir(), { recursive: true })
+  mkdirSync(hakaseChatArchiveDir(), { recursive: true })
+  writeFileSync(
+    join(hakaseSessionsDir(), `${fileStem}.json`),
+    JSON.stringify(session, null, 2),
+    'utf8'
+  )
+  writeFileSync(
+    join(hakaseChatArchiveDir(), `${fileStem}.md`),
+    renderSessionMarkdown(session),
+    'utf8'
+  )
+  saveHakaseChat([])
+}
+
+export function listHakaseSessions(): HakaseSessionView[] {
+  const dir = hakaseSessionsDir()
+  if (!existsSync(dir)) return []
+  const sessions: HakaseSessionView[] = []
+  for (const fileName of readdirSync(dir)) {
+    if (!fileName.endsWith('.json')) continue
+    try {
+      sessions.push(JSON.parse(readFileSync(join(dir, fileName), 'utf8')))
+    } catch {
+      // 损坏的档案跳过
+    }
+  }
+  sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+  return sessions
 }

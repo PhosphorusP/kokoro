@@ -1,7 +1,14 @@
 import { Bash, InMemoryFs, MountableFs, OverlayFs, ReadWriteFs } from 'just-bash'
 import { mkdirSync } from 'fs'
 import { join } from 'path'
-import { characterMindDir, charactersDir, hakaseMindDir, lettersDir, repliesDir } from './paths'
+import {
+  characterMindDir,
+  charactersDir,
+  hakaseChatArchiveDir,
+  hakaseMindDir,
+  lettersDir,
+  repliesDir
+} from './paths'
 
 export interface Sandbox {
   exec: (command: string) => Promise<{ stdout: string; stderr: string; exitCode: number }>
@@ -65,13 +72,19 @@ export function createCharacterSandbox(characterId: string): Sandbox {
  * 博士的沙箱:
  *  /characters  可写(每个角色的 persona.md 和 mind/memory.md)
  *  /mind        可写(博士自己的 memory.md)
+ *  /chat        只读(过去每一次谈话的归档原文)
  * 信件在 data/mail 下,不在挂载范围内,博士读不到。
  */
 export function createHakaseSandbox(): Sandbox {
   mkdirSync(charactersDir(), { recursive: true })
   mkdirSync(hakaseMindDir(), { recursive: true })
+  mkdirSync(hakaseChatArchiveDir(), { recursive: true })
   return createBash([
     { point: '/characters', fs: new ReadWriteFs({ root: charactersDir() }) },
-    { point: '/mind', fs: new ReadWriteFs({ root: hakaseMindDir() }) }
+    { point: '/mind', fs: new ReadWriteFs({ root: hakaseMindDir() }) },
+    {
+      point: '/chat',
+      fs: new OverlayFs({ root: hakaseChatArchiveDir(), readOnly: true, mountPoint: '/' })
+    }
   ])
 }

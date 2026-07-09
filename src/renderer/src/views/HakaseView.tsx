@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { HakaseMessageView } from '@shared/types'
+import type { HakaseMessageView, HakaseSessionView } from '@shared/types'
 import { onAgentEvent } from '../bus'
 import { renderMarkdown } from '../markdown'
+import { formatDate } from '../time'
 
 interface Props {
   onBack: () => void
@@ -15,6 +16,7 @@ interface CreatedNotice {
 
 export default function HakaseView({ onBack, onOpenCharacter }: Props): React.JSX.Element {
   const [messages, setMessages] = useState<HakaseMessageView[]>([])
+  const [archives, setArchives] = useState<HakaseSessionView[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [activity, setActivity] = useState<string | null>(null)
@@ -23,6 +25,7 @@ export default function HakaseView({ onBack, onOpenCharacter }: Props): React.JS
 
   useEffect(() => {
     void (async () => {
+      setArchives(await window.kokoro.hakaseArchives())
       setMessages(await window.kokoro.hakaseHistory())
       setBusy(await window.kokoro.hakaseBusy())
     })()
@@ -87,10 +90,32 @@ export default function HakaseView({ onBack, onOpenCharacter }: Props): React.JS
       </header>
 
       <div className="chat-scroll" ref={scrollRef}>
-        {messages.length === 0 && (
+        {messages.length === 0 && archives.length === 0 && (
           <div className="chat-empty">
             <p>房间里堆满了图纸和零件,博士抬起头看着你。</p>
             <p>「想要一颗什么样的心?慢慢说,我听着。」</p>
+          </div>
+        )}
+        {archives.map((session) => (
+          <div key={session.id} className="archived-session">
+            <div className="session-caption">{formatDate(session.startedAt)}</div>
+            {session.messages.map((message, index) => (
+              <div key={index} className={`chat-message archived ${message.role}`}>
+                {message.role === 'assistant' ? (
+                  <div
+                    className="chat-bubble markdown"
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
+                  />
+                ) : (
+                  <div className="chat-bubble">{message.text}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+        {archives.length > 0 && (
+          <div className="archive-divider">
+            <span>已存档 · 博士需要时会自己翻阅</span>
           </div>
         )}
         {messages.map((message, index) => (

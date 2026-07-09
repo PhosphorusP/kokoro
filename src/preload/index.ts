@@ -5,6 +5,7 @@ import type {
   CharacterDetail,
   CharacterMeta,
   HakaseMessageView,
+  HakaseSessionView,
   LetterView,
   ReplyRunResult
 } from '../shared/types'
@@ -21,6 +22,7 @@ const api = {
     ipcRenderer.invoke('reply:run', characterId, force),
   hakaseChat: (text: string): Promise<void> => ipcRenderer.invoke('hakase:chat', text),
   hakaseHistory: (): Promise<HakaseMessageView[]> => ipcRenderer.invoke('hakase:history'),
+  hakaseArchives: (): Promise<HakaseSessionView[]> => ipcRenderer.invoke('hakase:archives'),
   hakaseBusy: (): Promise<boolean> => ipcRenderer.invoke('hakase:busy'),
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (next: AppSettings): Promise<AppSettings> =>

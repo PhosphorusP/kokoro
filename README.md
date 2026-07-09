@@ -53,8 +53,10 @@ src/
 ├── settings.json          # LLM 配置等(API key 只存在这里,不进源码)
 ├── index.json             # 角色元信息索引
 ├── hakase/
-│   ├── mind/memory.md     # 博士的记忆
-│   └── chat.json          # 和博士的对话记录
+│   ├── mind/memory.md     # 博士的记忆(蒸馏层)
+│   ├── chat.json          # 和博士的当前会话(唯一直接进上下文的对话)
+│   ├── chat/              # 归档会话原文(markdown,挂进博士的 /chat)
+│   └── sessions/          # 归档会话(json,给界面回显)
 ├── characters/<id>/       # 「人格区」:博士可挂载
 │   ├── persona.md         # 人设(博士写)
 │   └── mind/memory.md     # 那颗心的记忆(它自己写)
@@ -78,8 +80,11 @@ Agent 通过 [just-bash](https://www.npmjs.com/package/just-bash) 的虚拟文�
 | `/replies` | 只读 | — |
 | `/mind` | 读写 | 读写(自己的) |
 | `/characters` | — | 读写(所有 persona/memory,**无信件**) |
+| `/chat` | — | 只读(过去谈话的归档原文) |
 
 隔离是物理性的:角色 A 的沙箱里不存在角色 B 的路径,博士的沙箱里不存在任何信。
+
+上下文永远只装"当下":角色回信时带着人设、记忆和本次送达的信;博士对话时只带本次会话。过去的一切——旧信、旧回信、旧谈话——都是文件,由 agent 需要时自己去翻。和博士的对话以窗口关闭为界归档,界面上用一条「已存档」分隔线标出;分隔线以上的旧对话不再进上下文,但博士随时可以去 `/chat` 里查证。
 
 ### 回信流程
 

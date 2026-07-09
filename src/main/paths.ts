@@ -38,8 +38,19 @@ export function hakaseMindDir(): string {
   return join(hakaseDir(), 'mind')
 }
 
+/** 当前会话(窗口关闭后归档并清空) */
 export function hakaseChatFile(): string {
   return join(hakaseDir(), 'chat.json')
+}
+
+/** 归档会话的 markdown,挂进博士沙箱的 /chat */
+export function hakaseChatArchiveDir(): string {
+  return join(hakaseDir(), 'chat')
+}
+
+/** 归档会话的 json,给 UI 回显 */
+export function hakaseSessionsDir(): string {
+  return join(hakaseDir(), 'sessions')
 }
 
 /** 角色的"人格"目录: persona.md + mind/memory.md,博士可整体挂载 */

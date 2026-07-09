@@ -51,6 +51,7 @@ async function main(): Promise<void> {
   await page.waitForSelector('.home-title', { timeout: 5000 })
   await page.click('.new-character-card')
   await page.waitForSelector('.chat-input', { timeout: 5000 })
+  await page.waitForSelector('.archive-divider', { timeout: 5000 })
   await page.screenshot({ path: `${SHOTS}/6-hakase.png` })
 
   // 设置

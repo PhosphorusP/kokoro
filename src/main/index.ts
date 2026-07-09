@@ -7,9 +7,11 @@ import { chatWithHakase, isHakaseBusy } from './hakaseService'
 import { isReplying, runReplyIfDue } from './replyService'
 import { getSettings, saveSettings } from './settings'
 import {
+  archiveHakaseSession,
   ensureBaseDirs,
   getCharacterDetail,
   listCharacters,
+  listHakaseSessions,
   loadHakaseChat,
   markRepliesSeen,
   sendLetter
@@ -82,6 +84,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('hakase:history', () => loadHakaseChat())
+  ipcMain.handle('hakase:archives', () => listHakaseSessions())
   ipcMain.handle('hakase:busy', () => isHakaseBusy())
 
   ipcMain.handle('settings:get', () => getSettings())
@@ -96,12 +99,18 @@ app.whenReady().then(() => {
   })
 
   ensureBaseDirs()
+  // 上次窗口关闭即会话结束;若上次退出没来得及归档(崩溃/强退),这里补上
+  archiveHakaseSession()
   registerIpc()
   createWindow()
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  archiveHakaseSession()
 })
 
 app.on('window-all-closed', () => {

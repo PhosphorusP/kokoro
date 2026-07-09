@@ -297,6 +297,40 @@ input {
   white-space: normal;
 }
 
+.archived-session {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.archived-session .chat-bubble {
+  opacity: 0.55;
+}
+
+.session-caption {
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  padding: 6px 0 2px;
+}
+
+.archive-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  padding: 8px 0;
+}
+
+.archive-divider::before,
+.archive-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--line);
+}
+
 .chat-activity {
   color: var(--ink-faint);
   font-size: 0.85rem;
