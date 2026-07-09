@@ -1,0 +1,86 @@
+export interface LlmSettings {
+  endpoint: string
+  apiKey: string
+  model: string
+}
+
+export interface AppSettings {
+  llm: LlmSettings
+  /** 信寄出后多少天可以重新查看 */
+  letterCooldownDays: number
+  /** 调试:允许立即回信(忽略隔夜规则) */
+  debugMode: boolean
+}
+
+export interface CharacterMeta {
+  id: string
+  name: string
+  /** 主题色,如 #c2607a */
+  color: string
+  /** 一句话的存在描述,由博士写 */
+  essence: string
+  createdAt: string
+  lastSeenRepliesAt: string
+}
+
+export interface LetterView {
+  id: string
+  fileName: string
+  writtenAt: string
+  replied: boolean
+  /** 冷却期内不可查看 */
+  locked: boolean
+  /** 何时解锁 */
+  unlockAt: string
+  /** 解锁后才有 */
+  content?: string
+  excerptChars: number
+}
+
+export interface ReplyView {
+  id: string
+  fileName: string
+  createdAt: string
+  /** 回应了哪些信 */
+  covers: string[]
+  content: string
+  isNew: boolean
+}
+
+export interface CharacterDetail {
+  meta: CharacterMeta
+  letters: LetterView[]
+  replies: ReplyView[]
+  /** 现在存在几封等待回复的信 */
+  pendingCount: number
+  /** 是否正在生成回信 */
+  replying: boolean
+}
+
+export type AgentScope = 'hakase' | `reply:${string}`
+
+export type AgentEvent =
+  | { kind: 'start' }
+  | { kind: 'text'; text: string }
+  | { kind: 'tool'; name: string; detail: string }
+  | { kind: 'tool-result'; name: string; ok: boolean }
+  | { kind: 'character-created'; characterId: string; name: string }
+  | { kind: 'reply-created'; characterId: string; replyId: string }
+  | { kind: 'done' }
+  | { kind: 'error'; message: string }
+
+export interface AgentEventEnvelope {
+  scope: AgentScope
+  event: AgentEvent
+}
+
+export interface HakaseMessageView {
+  role: 'user' | 'assistant'
+  text: string
+  at: string
+}
+
+export interface ReplyRunResult {
+  started: boolean
+  reason?: string
+}

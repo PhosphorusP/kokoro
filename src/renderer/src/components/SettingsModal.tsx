@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import type { AppSettings } from '@shared/types'
+
+interface Props {
+  onClose: () => void
+}
+
+export default function SettingsModal({ onClose }: Props): React.JSX.Element {
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    void window.kokoro.getSettings().then(setSettings)
+  }, [])
+
+  if (!settings) return <div className="modal-backdrop" onClick={onClose} />
+
+  const update = (patch: Partial<AppSettings>): void => {
+    setSettings({ ...settings, ...patch })
+    setSaved(false)
+  }
+
+  const save = async (): Promise<void> => {
+    await window.kokoro.saveSettings(settings)
+    setSaved(true)
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(event) => event.stopPropagation()}>
+        <h3>设置</h3>
+
+        <label className="field">
+          <span>API Endpoint</span>
+          <input
+            value={settings.llm.endpoint}
+            onChange={(event) => update({ llm: { ...settings.llm, endpoint: event.target.value } })}
+          />
+        </label>
+        <label className="field">
+          <span>API Key</span>
+          <input
+            type="password"
+            value={settings.llm.apiKey}
+            onChange={(event) => update({ llm: { ...settings.llm, apiKey: event.target.value } })}
+          />
+        </label>
+        <label className="field">
+          <span>模型</span>
+          <input
+            value={settings.llm.model}
+            onChange={(event) => update({ llm: { ...settings.llm, model: event.target.value } })}
+          />
+        </label>
+        <label className="field">
+          <span>信的封缄期(寄出后几天可以重读)</span>
+          <input
+            type="number"
+            min={0}
+            max={365}
+            value={settings.letterCooldownDays}
+            onChange={(event) =>
+              update({ letterCooldownDays: Math.max(0, Number(event.target.value) || 0) })
+            }
+          />
+        </label>
+        <label className="field checkbox-field">
+          <input
+            type="checkbox"
+            checked={settings.debugMode}
+            onChange={(event) => update({ debugMode: event.target.checked })}
+          />
+          <span>调试模式(信立即送达,角色页出现「立即回信」按钮)</span>
+        </label>
+
+        <div className="modal-footer">
+          <span className="save-hint">{saved ? '已保存' : ''}</span>
+          <button className="ghost-button" onClick={onClose}>
+            关闭
+          </button>
+          <button className="primary-button" onClick={() => void save()}>
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

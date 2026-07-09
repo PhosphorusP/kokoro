@@ -1,0 +1,351 @@
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import { randomBytes } from 'crypto'
+import type {
+  CharacterDetail,
+  CharacterMeta,
+  HakaseMessageView,
+  LetterView,
+  ReplyView
+} from '../shared/types'
+import {
+  characterMindDir,
+  characterPersonaFile,
+  hakaseChatFile,
+  hakaseMindDir,
+  indexFile,
+  lettersDir,
+  repliesDir
+} from './paths'
+import { parseDocument, renderFrontMatter } from './frontmatter'
+import { getSettings } from './settings'
+
+interface IndexData {
+  characters: CharacterMeta[]
+}
+
+function shortId(): string {
+  return randomBytes(3).toString('hex')
+}
+
+function readIndex(): IndexData {
+  if (!existsSync(indexFile())) return { characters: [] }
+  try {
+    return JSON.parse(readFileSync(indexFile(), 'utf8'))
+  } catch {
+    return { characters: [] }
+  }
+}
+
+function writeIndex(data: IndexData): void {
+  writeFileSync(indexFile(), JSON.stringify(data, null, 2), 'utf8')
+}
+
+export function ensureBaseDirs(): void {
+  mkdirSync(hakaseMindDir(), { recursive: true })
+  const memoryPath = join(hakaseMindDir(), 'memory.md')
+  if (!existsSync(memoryPath)) {
+    writeFileSync(
+      memoryPath,
+      '# 博士的记忆\n\n(这里还什么都没有。随着和这个人的交谈,把重要的事情记在这里。)\n',
+      'utf8'
+    )
+  }
+}
+
+// ---------- 角色 ----------
+
+export function listCharacters(): CharacterMeta[] {
+  return readIndex().characters
+}
+
+export function getCharacterMeta(id: string): CharacterMeta | undefined {
+  return readIndex().characters.find((c) => c.id === id)
+}
+
+export interface CreateCharacterInput {
+  name: string
+  color: string
+  essence: string
+  persona: string
+  initialMemory: string
+}
+
+export function createCharacter(input: CreateCharacterInput): CharacterMeta {
+  const id = `${sanitizeName(input.name)}-${shortId()}`
+  const now = new Date().toISOString()
+
+  mkdirSync(characterMindDir(id), { recursive: true })
+  for (const state of LETTER_STATES) {
+    mkdirSync(join(lettersDir(id), state), { recursive: true })
+  }
+  mkdirSync(repliesDir(id), { recursive: true })
+
+  writeFileSync(characterPersonaFile(id), input.persona, 'utf8')
+  writeFileSync(join(characterMindDir(id), 'memory.md'), input.initialMemory, 'utf8')
+
+  const meta: CharacterMeta = {
+    id,
+    name: input.name,
+    color: input.color,
+    essence: input.essence,
+    createdAt: now,
+    lastSeenRepliesAt: now
+  }
+  const index = readIndex()
+  index.characters.push(meta)
+  writeIndex(index)
+  return meta
+}
+
+function sanitizeName(name: string): string {
+  const cleaned = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff\u3040-\u30ff]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+  return cleaned || 'kokoro'
+}
+
+export function readPersona(id: string): string {
+  return readFileSync(characterPersonaFile(id), 'utf8')
+}
+
+// ---------- 信 ----------
+//
+// 信有三种物理状态,分别是 letters/ 下的三个目录:
+//   outbox/   已寄出、未送达 —— 角色的沙箱不挂载这个目录,它看不到
+//   pending/  已送达、还没回 —— 角色眼里的"新信"
+//   answered/ 已经回过的信
+// 状态迁移只靠移动文件,目录本身就是索引。
+
+export const LETTER_STATES = ['outbox', 'pending', 'answered'] as const
+export type LetterState = (typeof LETTER_STATES)[number]
+
+/** 文件名: 2026-07-08_23-14_a1b2c3.md (写信时间 + 短id) */
+function letterFileName(writtenAt: Date, id: string): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const date = `${writtenAt.getFullYear()}-${pad(writtenAt.getMonth() + 1)}-${pad(writtenAt.getDate())}`
+  const time = `${pad(writtenAt.getHours())}-${pad(writtenAt.getMinutes())}`
+  return `${date}_${time}_${id}.md`
+}
+
+export function sendLetter(characterId: string, content: string): LetterView {
+  const now = new Date()
+  const id = shortId()
+  const fileName = letterFileName(now, id)
+  const document =
+    renderFrontMatter({ id, writtenAt: now.toISOString() }) + content.trimEnd() + '\n'
+
+  const outboxDir = join(lettersDir(characterId), 'outbox')
+  mkdirSync(outboxDir, { recursive: true })
+  writeFileSync(join(outboxDir, fileName), document, 'utf8')
+
+  return letterToView(characterId, 'outbox', fileName)
+}
+
+export interface LetterFile {
+  id: string
+  fileName: string
+  state: LetterState
+  writtenAt: string
+  content: string
+}
+
+export function listLetterFiles(characterId: string, states: LetterState[]): LetterFile[] {
+  const result: LetterFile[] = []
+  for (const state of states) {
+    const dir = join(lettersDir(characterId), state)
+    if (!existsSync(dir)) continue
+    for (const fileName of readdirSync(dir)) {
+      if (!fileName.endsWith('.md')) continue
+      const { fields, body } = parseDocument(readFileSync(join(dir, fileName), 'utf8'))
+      result.push({
+        id: typeof fields.id === 'string' ? fields.id : fileName,
+        fileName,
+        state,
+        writtenAt:
+          typeof fields.writtenAt === 'string' ? fields.writtenAt : new Date(0).toISOString(),
+        content: body
+      })
+    }
+  }
+  result.sort((a, b) => a.writtenAt.localeCompare(b.writtenAt))
+  return result
+}
+
+function moveLetters(
+  characterId: string,
+  fileNames: string[],
+  from: LetterState,
+  to: LetterState
+): void {
+  const fromDir = join(lettersDir(characterId), from)
+  const toDir = join(lettersDir(characterId), to)
+  mkdirSync(toDir, { recursive: true })
+  for (const fileName of fileNames) {
+    const src = join(fromDir, fileName)
+    if (existsSync(src)) renameSync(src, join(toDir, fileName))
+  }
+}
+
+/**
+ * 送达:把"该送达"的信从 outbox 移到 pending。
+ * 常规规则是隔夜送达(写于今天 0 点之前);includeToday 用于调试立即送达。
+ * 返回送达后 pending 中的全部信件。
+ */
+export function deliverDueLetters(characterId: string, includeToday: boolean): LetterFile[] {
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+
+  const outbox = listLetterFiles(characterId, ['outbox'])
+  const due = includeToday
+    ? outbox
+    : outbox.filter((letter) => new Date(letter.writtenAt).getTime() < todayStart.getTime())
+  moveLetters(
+    characterId,
+    due.map((letter) => letter.fileName),
+    'outbox',
+    'pending'
+  )
+  return listLetterFiles(characterId, ['pending'])
+}
+
+/** 回信生成后,把被回应的信从 pending 移到 answered */
+export function markLettersAnswered(characterId: string, fileNames: string[]): void {
+  moveLetters(characterId, fileNames, 'pending', 'answered')
+}
+
+function unlockAt(writtenAt: string): string {
+  const days = getSettings().letterCooldownDays
+  const date = new Date(writtenAt)
+  date.setDate(date.getDate() + days)
+  return date.toISOString()
+}
+
+function letterToView(characterId: string, state: LetterState, fileName: string): LetterView {
+  const raw = readFileSync(join(lettersDir(characterId), state, fileName), 'utf8')
+  const { fields, body } = parseDocument(raw)
+  const writtenAt =
+    typeof fields.writtenAt === 'string' ? fields.writtenAt : new Date(0).toISOString()
+  const unlock = unlockAt(writtenAt)
+  const locked = new Date(unlock).getTime() > Date.now()
+  return {
+    id: typeof fields.id === 'string' ? fields.id : fileName,
+    fileName,
+    writtenAt,
+    replied: state === 'answered',
+    locked,
+    unlockAt: unlock,
+    content: locked ? undefined : body,
+    excerptChars: body.length
+  }
+}
+
+export function listLetters(characterId: string): LetterView[] {
+  const views: LetterView[] = []
+  for (const state of LETTER_STATES) {
+    const dir = join(lettersDir(characterId), state)
+    if (!existsSync(dir)) continue
+    for (const fileName of readdirSync(dir)) {
+      if (fileName.endsWith('.md')) views.push(letterToView(characterId, state, fileName))
+    }
+  }
+  views.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
+  return views
+}
+
+// ---------- 回信 ----------
+
+export function saveReply(
+  characterId: string,
+  content: string,
+  covers: { letterIds: string[]; fileNames: string[] }
+): ReplyView {
+  const now = new Date()
+  const id = shortId()
+  const fileName = letterFileName(now, id)
+  const document =
+    renderFrontMatter({
+      id,
+      createdAt: now.toISOString(),
+      covers: covers.letterIds
+    }) +
+    content.trimEnd() +
+    '\n'
+  mkdirSync(repliesDir(characterId), { recursive: true })
+  writeFileSync(join(repliesDir(characterId), fileName), document, 'utf8')
+  markLettersAnswered(characterId, covers.fileNames)
+  return {
+    id,
+    fileName,
+    createdAt: now.toISOString(),
+    covers: covers.letterIds,
+    content: content.trimEnd(),
+    isNew: true
+  }
+}
+
+export function listReplies(characterId: string): ReplyView[] {
+  const dir = repliesDir(characterId)
+  if (!existsSync(dir)) return []
+  const meta = getCharacterMeta(characterId)
+  const lastSeen = meta?.lastSeenRepliesAt ?? new Date(0).toISOString()
+  const replies: ReplyView[] = []
+  for (const fileName of readdirSync(dir)) {
+    if (!fileName.endsWith('.md')) continue
+    const { fields, body } = parseDocument(readFileSync(join(dir, fileName), 'utf8'))
+    const createdAt =
+      typeof fields.createdAt === 'string' ? fields.createdAt : new Date(0).toISOString()
+    replies.push({
+      id: typeof fields.id === 'string' ? fields.id : fileName,
+      fileName,
+      createdAt,
+      covers: Array.isArray(fields.covers) ? fields.covers : [],
+      content: body,
+      isNew: createdAt > lastSeen
+    })
+  }
+  replies.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  return replies
+}
+
+export function markRepliesSeen(characterId: string): void {
+  const index = readIndex()
+  const meta = index.characters.find((c) => c.id === characterId)
+  if (meta) {
+    meta.lastSeenRepliesAt = new Date().toISOString()
+    writeIndex(index)
+  }
+}
+
+// ---------- 聚合视图 ----------
+
+export function getCharacterDetail(characterId: string, replying: boolean): CharacterDetail {
+  const meta = getCharacterMeta(characterId)
+  if (!meta) throw new Error(`Character not found: ${characterId}`)
+  const letters = listLetters(characterId)
+  return {
+    meta,
+    letters,
+    replies: listReplies(characterId),
+    pendingCount: letters.filter((l) => !l.replied).length,
+    replying
+  }
+}
+
+// ---------- 博士的对话记录 ----------
+
+export function loadHakaseChat(): HakaseMessageView[] {
+  if (!existsSync(hakaseChatFile())) return []
+  try {
+    return JSON.parse(readFileSync(hakaseChatFile(), 'utf8'))
+  } catch {
+    return []
+  }
+}
+
+export function saveHakaseChat(messages: HakaseMessageView[]): void {
+  writeFileSync(hakaseChatFile(), JSON.stringify(messages, null, 2), 'utf8')
+}

@@ -1,0 +1,42 @@
+import { readFileSync, writeFileSync, existsSync } from 'fs'
+import type { AppSettings } from '../shared/types'
+import { settingsFile } from './paths'
+
+// key 不进源码:首次启动后在设置页填,或用环境变量注入(冒烟脚本用)
+const DEFAULT_SETTINGS: AppSettings = {
+  llm: {
+    endpoint: process.env.KOKORO_LLM_ENDPOINT ?? 'https://api.xiaomimimo.com/v1',
+    apiKey: process.env.KOKORO_LLM_API_KEY ?? '',
+    model: process.env.KOKORO_LLM_MODEL ?? 'mimo-v2.5-pro'
+  },
+  letterCooldownDays: 3,
+  debugMode: false
+}
+
+let cached: AppSettings | null = null
+
+export function getSettings(): AppSettings {
+  if (cached) return cached
+  if (existsSync(settingsFile())) {
+    try {
+      const raw = JSON.parse(readFileSync(settingsFile(), 'utf8'))
+      cached = {
+        ...DEFAULT_SETTINGS,
+        ...raw,
+        llm: { ...DEFAULT_SETTINGS.llm, ...(raw.llm ?? {}) }
+      }
+      return cached!
+    } catch {
+      // 配置损坏时回退默认值
+    }
+  }
+  cached = { ...DEFAULT_SETTINGS }
+  saveSettings(cached)
+  return cached
+}
+
+export function saveSettings(next: AppSettings): AppSettings {
+  cached = next
+  writeFileSync(settingsFile(), JSON.stringify(next, null, 2), 'utf8')
+  return next
+}
