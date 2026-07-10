@@ -20,6 +20,9 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  # macOS 26+ Icon Composer 格式,electron-builder 会用 actool 编译成 Assets.car
+  # 旧系统回退用 build/icon.icns(仍会被打进 Resources)
+  icon: build/icon.icon
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -28,6 +31,8 @@ mac:
     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
+  # dmg 不支持 .icon 格式,显式指定 icns
+  icon: build/icon.icns
   artifactName: ${name}-${version}.${ext}
 linux:
   target:
