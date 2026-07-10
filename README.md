@@ -12,6 +12,7 @@
 
 - **角色由你和「博士」共同创造**:向博士(一个 AI)描述你想要的存在,它会写出那颗心的人设与初始记忆
 - **信寄出即封缄**:不能修改、不能再看;默认 3 天后解封,可以重读
+- **可以随信寄照片**:拖进来、粘贴,或从访达里选;AirDrop 落盘的 HEIC 也直接收(macOS 上用系统自带的 `sips` 转码,应用不打包任何 HEIF 解码库)。回信前,照片先由多模态模型替角色"看"一遍
 - **定时回信**:信在下一个「送达时间」(默认每天 8:00,可在设置里改、可设多个)才被读到并回复,像一个真的读了信、认真想过的人;回信永久保留
 - **每个实体都有记忆**:每颗心和博士都维护着自己的 `memory.md`,由它们自己书写
 - **角色之间彼此隔绝**:每颗心只知道你写给它的信;博士能照看所有人设,却永远读不到任何信
@@ -101,7 +102,9 @@ src/
     ├── letters/
     │   ├── outbox/        # 已寄出、未送达(角色看不到)
     │   ├── pending/       # 已送达、未回 = 角色眼里的「新信」
-    │   └── answered/      # 已回过的信
+    │   ├── answered/      # 已回过的信
+    │   ├── attachments/   # 随信寄出的照片(JPEG;staging/ 下是写信途中的暂存)
+    │   └── vision/        # 照片的「所见」笔记(<照片文件名>.md,多模态模型写)
     └── replies/           # 角色写的回信
 ```
 
@@ -114,6 +117,7 @@ Agent 通过 [just-bash](https://www.npmjs.com/package/just-bash) 的虚拟文�
 | 挂载点 | 角色 agent | 博士 agent |
 | --- | --- | --- |
 | `/letters/pending` `/letters/answered` | 只读 | — |
+| `/letters/photos` | 只读(照片笔记) | — |
 | `/replies` | 只读 | — |
 | `/mind` | 读写 | 读写(自己的) |
 | `/characters` | — | 读写(所有 persona/memory,**无信件**) |
@@ -127,6 +131,12 @@ Agent 通过 [just-bash](https://www.npmjs.com/package/just-bash) 的虚拟文�
 
 每封信在写完后的下一个「送达时间点」到期。主进程的调度器在应用启动时补一次检查,之后每到一个送达时间点(以及系统睡眠唤醒后)自动再查:把到期的信从 `outbox/` 移入 `pending/`;若 `pending/` 非空,启动角色 agent:读完所有新信 → 需要时翻旧信和自己过去的回信 → 调用 `send_reply` 寄出回信(信随之移入 `answered/`)→ 把值得记住的事写进 `/mind/memory.md`。
 
+### 信里的照片(两个模型分工)
+
+Agentic 的回信主体交给默认模型(如 `mimo-v2.5-pro`),它不需要看得见图;照片则在回信开始前先交给**多模态模型**(默认 `mimo-v2.5`,非 Pro,原生全模态、更便宜)逐张"看"一遍,把所见写成 `vision/<照片文件名>.md` 的笔记,再以 `/letters/photos` 只读挂进角色沙箱——对角色来说,那就是它亲眼看过的照片。笔记只生成一次,永久保留,旧信里的照片以后也翻得到。两个模型都可以在设置里改。
+
+照片本身在用户点「夹进照片」时就被 `sips` 归一成长边 ≤1600px 的 JPEG(HEIF/HEIC/TIFF 等都收,解码全靠 macOS 系统能力,不引入 libheif 之类的依赖),界面里通过自定义协议 `kokoro-img://` 读取本地文件展示。
+
 ## 开发
 
 ```bash
@@ -135,6 +145,8 @@ npm run typecheck && npm run lint       # 类型与风格检查
 # 冒烟测试(真实调用 LLM,需要 key;数据写在 /tmp,不碰真实数据)
 KOKORO_LLM_API_KEY=sk-xxx npm run smoke:reply    # 回信全链路
 KOKORO_LLM_API_KEY=sk-xxx npm run smoke:hakase   # 博士创造角色
+KOKORO_LLM_API_KEY=sk-xxx npm run smoke:photos   # 照片:sips 转码 → 随信寄出 → 看图笔记 → 回信
+npm run smoke:photos                             # 同上,但只测本地链路,不调 LLM
 
 npm run test:ui                          # UI 冒烟(Playwright 驱动 Electron,不调 LLM)
 

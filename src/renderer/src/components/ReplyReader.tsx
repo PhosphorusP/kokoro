@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CharacterMeta, LetterView, ReplyView } from '@shared/types'
 import { renderMarkdown } from '../markdown'
+import { photoUrl } from '../photos'
 import {
   cnCount,
   cnNumber,
@@ -175,18 +176,36 @@ export default function ReplyReader({
                         <span className="cover-chip-state">
                           {letter.locked
                             ? `封缄中 · ${daysUntil(letter.unlockAt)} 天后解封`
-                            : `${letter.excerptChars} 字 · ${active ? '收起' : '可重读'}`}
+                            : [
+                                letter.excerptChars > 0 ? `${letter.excerptChars} 字` : '',
+                                letter.imageCount > 0 ? `${letter.imageCount} 张照片` : '',
+                                active ? '收起' : '可重读'
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                         </span>
                       </button>
                     )
                   })}
                 </div>
-                {openLetter && !openLetter.locked && openLetter.content && (
+                {openLetter && !openLetter.locked && (
                   <div className="reply-covers-letter">
                     <div className="reply-covers-letter-caption">
                       你在 {formatDateTime(openLetter.writtenAt)} 写下的
                     </div>
                     <div className="reply-covers-letter-body">{openLetter.content}</div>
+                    {openLetter.images && openLetter.images.length > 0 && (
+                      <div className="letter-photos">
+                        {openLetter.images.map((fileName) => (
+                          <img
+                            key={fileName}
+                            className="letter-photo"
+                            src={photoUrl(meta.id, fileName)}
+                            alt=""
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </aside>

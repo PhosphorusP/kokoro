@@ -14,6 +14,7 @@
     "dev": "electron-vite dev",
     "smoke:reply": "tsx scripts/smoke-reply.ts",
     "smoke:hakase": "tsx scripts/smoke-hakase.ts",
+    "smoke:photos": "tsx scripts/smoke-photos.ts",
     "test:ui": "tsx scripts/seed-ui-test.ts && electron-vite build && tsx scripts/ui-test.ts",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps",

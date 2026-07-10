@@ -1,5 +1,6 @@
-/** 为 UI 测试预置数据:一个角色、两封已回的信(各有一封回信)、一封待回的信 */
-import { rmSync } from 'fs'
+/** 为 UI 测试预置数据:一个角色、两封已回的信(各有一封回信,第二封带照片)、一封待回的信 */
+import { mkdirSync, rmSync, writeFileSync } from 'fs'
+import { writeTestPng } from './test-image'
 
 process.env.KOKORO_DATA_ROOT = process.env.KOKORO_DATA_ROOT ?? '/tmp/kokoro-ui-test'
 rmSync(process.env.KOKORO_DATA_ROOT, { recursive: true, force: true })
@@ -9,11 +10,19 @@ async function main(): Promise<void> {
     ensureBaseDirs,
     createCharacter,
     sendLetter,
+    stagePhoto,
     deliverDueLetters,
     saveReply,
     saveHakaseChat,
     archiveHakaseSession
   } = await import('../src/main/store')
+
+  // 封缄期设为 0:寄出的信立即可重读,方便测试信里照片的展示
+  mkdirSync(process.env.KOKORO_DATA_ROOT!, { recursive: true })
+  writeFileSync(
+    `${process.env.KOKORO_DATA_ROOT}/settings.json`,
+    JSON.stringify({ letterCooldownDays: 0 }, null, 2)
+  )
 
   ensureBaseDirs()
 
@@ -43,7 +52,12 @@ async function main(): Promise<void> {
     fileNames: pending.map((l) => l.fileName)
   })
 
-  const letter2 = sendLetter(meta.id, '第二封信。今天走了很远的路,看到了海。')
+  // 第二封信随信寄两张照片
+  const photoSource = '/tmp/kokoro-ui-test-photo.png'
+  writeTestPng(photoSource, 960, 720)
+  const photo1 = await stagePhoto(meta.id, photoSource)
+  const photo2 = await stagePhoto(meta.id, photoSource)
+  const letter2 = sendLetter(meta.id, '第二封信。今天走了很远的路,看到了海。', [photo1, photo2])
   const pending2 = deliverDueLetters(meta.id, true)
   // 长回信:让回信页出现滚动,测试滚动时的布局
   const longReply = [

@@ -5,6 +5,7 @@ import { runAgent, type CustomTool } from './agentLoop'
 import { characterMindDir } from './paths'
 import { getSettings } from './settings'
 import { createCharacterSandbox } from './sandbox'
+import { ensureVisionNotes } from './vision'
 import {
   deliverDueLetters,
   getCharacterMeta,
@@ -32,7 +33,11 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
   const memory = readMemory(characterId)
   const now = new Date()
   const pendingList = pending
-    .map((letter) => `- /letters/pending/${letter.fileName} (written at ${letter.writtenAt})`)
+    .map((letter) => {
+      const line = `- /letters/pending/${letter.fileName} (written at ${letter.writtenAt})`
+      const photos = letter.images.map((image) => `  - 随信照片: /letters/photos/${image}.md`)
+      return [line, ...photos].join('\n')
+    })
     .join('\n')
 
   return [
@@ -47,9 +52,12 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
     '=== 你的世界(沙箱文件系统) ===',
     '- /letters/pending/   刚送达、你还没有回过的信(本次要回的就是这些)',
     '- /letters/answered/  你已经回过的旧信,可随时翻阅回忆',
+    '- /letters/photos/    信里附的照片。你看到的内容以文字记在 <照片文件名>.md 里',
     '- /replies/           你过去写的回信',
     '- /mind/memory.md     你的记忆,唯一可写的文件',
     '文件名格式是 <日期>_<时间>_<id>.md,开头的 front matter 是元数据,正文在其后。',
+    '信若附有照片,front matter 的 images 列表就是照片文件名,对应的笔记在 /letters/photos/<照片文件名>.md(如 photo_ab12cd34.jpg 对应 photo_ab12cd34.jpg.md)。',
+    '照片是随信寄来的实物,你亲眼看过了——/letters/photos/ 里的记录就是你看到的东西,回信时可以自然地谈起,不要提"描述"或"文件"。',
     '',
     '=== 本次送达的信 ===',
     pendingList || '(无)',
@@ -94,6 +102,9 @@ export async function runReplyIfDue(
   replying.add(characterId)
   ;(async () => {
     try {
+      // 先让多模态模型"看"完信里所有还没看过的照片,把所见写成笔记挂进沙箱
+      await ensureVisionNotes(characterId, pending)
+
       let replyId: string | null = null
       const sendReplyTool: CustomTool = {
         definition: {

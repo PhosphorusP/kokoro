@@ -4,7 +4,8 @@
  * 用法: npx tsx scripts/ui-test.ts
  */
 import { _electron as electron } from 'playwright'
-import { mkdirSync } from 'fs'
+import { mkdirSync, readFileSync } from 'fs'
+import { writeTestPng } from './test-image'
 
 const DATA_ROOT = '/tmp/kokoro-ui-test'
 const SHOTS = '/tmp/kokoro-shots'
@@ -57,14 +58,58 @@ async function main(): Promise<void> {
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${SHOTS}/3c-reply-earlier.png` })
 
-  // 寄出的信(封缄状态)
+  // 寄出的信(封缄期为 0,可展开;第二封带照片)
   await page.click('.tab:nth-child(3)')
   await page.waitForSelector('.letter-card', { timeout: 5000 })
   await page.screenshot({ path: `${SHOTS}/4-sent-locked.png` })
+  const photoCard = page.locator('.letter-card', { hasText: '照片' }).first()
+  await photoCard.locator('.letter-card-header').click()
+  await page.waitForSelector('.letter-photos img', { timeout: 5000 })
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${SHOTS}/4b-sent-photos.png` })
 
-  // 写信 + 寄出仪式
+  // 写信:长信 + 粘贴照片。滚动应发生在 .compose-scroll,横线随内容滚动不错位
   await page.click('.tab:nth-child(1)')
-  await page.fill('.compose-textarea', '这是 UI 测试写下的一封信。')
+  const longLetter = Array.from(
+    { length: 30 },
+    (_, i) => `这是第 ${i + 1} 行,用来把信写得比一屏还长,检查横线与文字是否始终对齐。`
+  ).join('\n')
+  await page.fill('.compose-textarea', longLetter)
+  const pastePng = '/tmp/kokoro-ui-test-paste.png'
+  writeTestPng(pastePng, 800, 600)
+  const pngBase64 = readFileSync(pastePng).toString('base64')
+  await page.evaluate((base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const file = new File([bytes], 'paste.png', { type: 'image/png' })
+    const transfer = new DataTransfer()
+    transfer.items.add(file)
+    const textarea = document.querySelector('.compose-textarea')!
+    textarea.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true })
+    )
+  }, pngBase64)
+  await page.waitForSelector('.compose-photo img', { timeout: 10000 })
+  const scrollState = await page.evaluate(() => {
+    const scroll = document.querySelector('.compose-scroll')!
+    const textarea = document.querySelector('.compose-textarea')!
+    scroll.scrollTo({ top: 200 })
+    return {
+      scrollable: scroll.scrollHeight > scroll.clientHeight,
+      textareaScrolls: textarea.scrollHeight > textarea.clientHeight
+    }
+  })
+  if (!scrollState.scrollable || scrollState.textareaScrolls) {
+    throw new Error(`compose scroll broken: ${JSON.stringify(scrollState)}`)
+  }
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${SHOTS}/5a-compose-scrolled.png` })
+  await page.evaluate(() => {
+    document.querySelector('.compose-scroll')?.scrollTo({ top: 999999 })
+  })
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${SHOTS}/5b-compose-photo.png` })
+
+  // 寄出仪式(信 + 一张照片)
   await page.click('.compose-footer .primary-button')
   await page.waitForSelector('.sent-ritual', { timeout: 5000 })
   await page.screenshot({ path: `${SHOTS}/5-sent-ritual.png` })

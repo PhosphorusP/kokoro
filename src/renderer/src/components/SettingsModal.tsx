@@ -65,10 +65,19 @@ export default function SettingsModal({ onClose }: Props): React.JSX.Element {
           />
         </label>
         <label className="field">
-          <span>模型</span>
+          <span>模型(写回信的心)</span>
           <input
             value={settings.llm.model}
             onChange={(event) => update({ llm: { ...settings.llm, model: event.target.value } })}
+          />
+        </label>
+        <label className="field">
+          <span>多模态模型(替角色看信里的照片,需支持图片输入)</span>
+          <input
+            value={settings.llm.visionModel}
+            onChange={(event) =>
+              update({ llm: { ...settings.llm, visionModel: event.target.value } })
+            }
           />
         </label>
         <div className="field">

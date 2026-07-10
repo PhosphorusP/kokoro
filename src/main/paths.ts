@@ -82,3 +82,18 @@ export function lettersDir(id: string): string {
 export function repliesDir(id: string): string {
   return join(mailDir(), id, 'replies')
 }
+
+/** 随信寄出的照片(与信件状态目录分离,信在 outbox/pending/answered 间移动不影响引用) */
+export function attachmentsDir(id: string): string {
+  return join(mailDir(), id, 'letters', 'attachments')
+}
+
+/** 写信途中暂存的照片,寄出时移入 attachments;残留的在下次启动时清掉 */
+export function attachmentsStagingDir(id: string): string {
+  return join(attachmentsDir(id), 'staging')
+}
+
+/** 角色"看"过的照片笔记(<照片文件名>.md),由多模态模型生成,挂进角色沙箱 */
+export function visionNotesDir(id: string): string {
+  return join(mailDir(), id, 'letters', 'vision')
+}

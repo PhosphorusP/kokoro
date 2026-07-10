@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'fs'
+import { tmpdir } from 'os'
 import { join } from 'path'
 import { randomBytes } from 'crypto'
 import type {
@@ -10,6 +19,8 @@ import type {
   ReplyView
 } from '../shared/types'
 import {
+  attachmentsDir,
+  attachmentsStagingDir,
   characterMindDir,
   characterPersonaFile,
   hakaseChatArchiveDir,
@@ -18,8 +29,10 @@ import {
   hakaseSessionsDir,
   indexFile,
   lettersDir,
+  mailDir,
   repliesDir
 } from './paths'
+import { importPhoto } from './images'
 import { parseDocument, renderFrontMatter } from './frontmatter'
 import { latestDeliveryInstant } from '../shared/deliveryTime'
 import { getSettings } from './settings'
@@ -135,12 +148,28 @@ function letterFileName(writtenAt: Date, id: string): string {
   return `${date}_${time}_${id}.md`
 }
 
-export function sendLetter(characterId: string, content: string): LetterView {
+export function sendLetter(
+  characterId: string,
+  content: string,
+  images: string[] = []
+): LetterView {
   const now = new Date()
   const id = shortId()
   const fileName = letterFileName(now, id)
-  const document =
-    renderFrontMatter({ id, writtenAt: now.toISOString() }) + content.trimEnd() + '\n'
+  // 只收下确实躺在暂存区里的照片,寄出时移入正式目录
+  const kept: string[] = []
+  for (const image of images) {
+    if (!isSafePhotoName(image)) continue
+    const staged = join(attachmentsStagingDir(characterId), image)
+    if (!existsSync(staged)) continue
+    mkdirSync(attachmentsDir(characterId), { recursive: true })
+    renameSync(staged, join(attachmentsDir(characterId), image))
+    kept.push(image)
+  }
+
+  const fields: Record<string, string | string[]> = { id, writtenAt: now.toISOString() }
+  if (kept.length > 0) fields.images = kept
+  const document = renderFrontMatter(fields) + content.trimEnd() + '\n'
 
   const outboxDir = join(lettersDir(characterId), 'outbox')
   mkdirSync(outboxDir, { recursive: true })
@@ -149,12 +178,66 @@ export function sendLetter(characterId: string, content: string): LetterView {
   return letterToView(characterId, 'outbox', fileName)
 }
 
+// ---------- 信里的照片 ----------
+
+function isSafePhotoName(name: string): boolean {
+  return /^photo_[0-9a-f]{8}\.(jpg|png|gif|webp)$/.test(name)
+}
+
+/** 把一张本地图片处理后放进暂存区(写信途中),返回文件名 */
+export async function stagePhoto(characterId: string, sourcePath: string): Promise<string> {
+  return importPhoto(sourcePath, attachmentsStagingDir(characterId))
+}
+
+/** 粘贴进来的图片没有磁盘路径:先落到临时文件再走同一条处理链 */
+export async function stagePhotoBuffer(characterId: string, data: Uint8Array): Promise<string> {
+  const tempPath = join(tmpdir(), `kokoro-paste-${shortId()}`)
+  writeFileSync(tempPath, data)
+  try {
+    return await importPhoto(tempPath, attachmentsStagingDir(characterId))
+  } finally {
+    rmSync(tempPath, { force: true })
+  }
+}
+
+/** 从信封里抽掉一张还没寄出的照片 */
+export function discardStagedPhoto(characterId: string, fileName: string): void {
+  if (!isSafePhotoName(fileName)) return
+  rmSync(join(attachmentsStagingDir(characterId), fileName), { force: true })
+}
+
+/** 供 kokoro-img 协议解析:优先正式目录,其次暂存区(写信预览) */
+export function resolvePhotoPath(characterId: string, fileName: string): string | null {
+  if (!isSafePhotoName(fileName)) return null
+  const settled = join(attachmentsDir(characterId), fileName)
+  if (existsSync(settled)) return settled
+  const staged = join(attachmentsStagingDir(characterId), fileName)
+  if (existsSync(staged)) return staged
+  return null
+}
+
+/** 启动时清空所有暂存区:上次写到一半没寄出的照片不留 */
+export function cleanPhotoStaging(): void {
+  if (!existsSync(mailDir())) return
+  for (const entry of readdirSync(mailDir(), { withFileTypes: true })) {
+    // 跳过 .DS_Store 之类的杂项文件,只有目录才是角色
+    if (!entry.isDirectory()) continue
+    rmSync(attachmentsStagingDir(entry.name), { recursive: true, force: true })
+  }
+}
+
 export interface LetterFile {
   id: string
   fileName: string
   state: LetterState
   writtenAt: string
   content: string
+  /** 随信寄出的照片文件名(attachments/ 下) */
+  images: string[]
+}
+
+function imagesOf(fields: Record<string, string | string[]>): string[] {
+  return Array.isArray(fields.images) ? fields.images.filter(isSafePhotoName) : []
 }
 
 export function listLetterFiles(characterId: string, states: LetterState[]): LetterFile[] {
@@ -171,7 +254,8 @@ export function listLetterFiles(characterId: string, states: LetterState[]): Let
         state,
         writtenAt:
           typeof fields.writtenAt === 'string' ? fields.writtenAt : new Date(0).toISOString(),
-        content: body
+        content: body,
+        images: imagesOf(fields)
       })
     }
   }
@@ -235,6 +319,7 @@ function letterToView(characterId: string, state: LetterState, fileName: string)
     typeof fields.writtenAt === 'string' ? fields.writtenAt : new Date(0).toISOString()
   const unlock = unlockAt(writtenAt)
   const locked = new Date(unlock).getTime() > Date.now()
+  const images = imagesOf(fields)
   return {
     id: typeof fields.id === 'string' ? fields.id : fileName,
     fileName,
@@ -243,7 +328,9 @@ function letterToView(characterId: string, state: LetterState, fileName: string)
     locked,
     unlockAt: unlock,
     content: locked ? undefined : body,
-    excerptChars: body.length
+    excerptChars: body.length,
+    imageCount: images.length,
+    images: locked ? undefined : images
   }
 }
 

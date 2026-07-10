@@ -8,7 +8,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   llm: {
     endpoint: process.env.KOKORO_LLM_ENDPOINT ?? 'https://api.xiaomimimo.com/v1',
     apiKey: process.env.KOKORO_LLM_API_KEY ?? '',
-    model: process.env.KOKORO_LLM_MODEL ?? 'mimo-v2.5-pro'
+    model: process.env.KOKORO_LLM_MODEL ?? 'mimo-v2.5-pro',
+    // 看照片用的多模态模型;非 Pro 的 mimo-v2.5 原生全模态,agentic 回信仍走上面的 model
+    visionModel: process.env.KOKORO_LLM_VISION_MODEL ?? 'mimo-v2.5'
   },
   letterCooldownDays: 3,
   deliveryTimes: [...DEFAULT_DELIVERY_TIMES],

@@ -7,7 +7,8 @@ import {
   hakaseChatArchiveDir,
   hakaseMindDir,
   lettersDir,
-  repliesDir
+  repliesDir,
+  visionNotesDir
 } from './paths'
 
 export interface Sandbox {
@@ -39,16 +40,19 @@ function createBash(mounts: Array<{ point: string; fs: OverlayFs | ReadWriteFs }
  * 角色的沙箱:
  *  /letters/pending   只读(送达但还没回的信)
  *  /letters/answered  只读(回过的信)
+ *  /letters/photos    只读(信里照片的"所见"笔记,<照片文件名>.md)
  *  /replies           只读(自己过去写的回信)
  *  /mind              可写(memory.md)
  * 只挂载这一个角色的数据,别的角色物理上不可见;
  * outbox(用户已寄出但未送达的信)不挂载,角色看不到。
+ * 照片本体(jpeg)不挂载:角色通过多模态模型写下的笔记来"看"。
  */
 export function createCharacterSandbox(characterId: string): Sandbox {
   const pending = join(lettersDir(characterId), 'pending')
   const answered = join(lettersDir(characterId), 'answered')
   mkdirSync(pending, { recursive: true })
   mkdirSync(answered, { recursive: true })
+  mkdirSync(visionNotesDir(characterId), { recursive: true })
   mkdirSync(repliesDir(characterId), { recursive: true })
   mkdirSync(characterMindDir(characterId), { recursive: true })
   return createBash([
@@ -59,6 +63,10 @@ export function createCharacterSandbox(characterId: string): Sandbox {
     {
       point: '/letters/answered',
       fs: new OverlayFs({ root: answered, readOnly: true, mountPoint: '/' })
+    },
+    {
+      point: '/letters/photos',
+      fs: new OverlayFs({ root: visionNotesDir(characterId), readOnly: true, mountPoint: '/' })
     },
     {
       point: '/replies',

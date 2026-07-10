@@ -2,6 +2,8 @@ export interface LlmSettings {
   endpoint: string
   apiKey: string
   model: string
+  /** 多模态模型:负责"看"信里附的照片(agentic 回信仍用 model) */
+  visionModel: string
 }
 
 export interface AppSettings {
@@ -37,6 +39,21 @@ export interface LetterView {
   /** 解锁后才有 */
   content?: string
   excerptChars: number
+  /** 随信寄出的照片数(封缄中也可见) */
+  imageCount: number
+  /** 照片文件名,解锁后才有 */
+  images?: string[]
+}
+
+/** 已处理完、暂存在信封里等待寄出的照片 */
+export interface StagedPhoto {
+  fileName: string
+}
+
+export interface StagePhotosResult {
+  staged: StagedPhoto[]
+  /** 没能放进信里的文件数(不是图片/处理失败) */
+  failed: number
 }
 
 export interface ReplyView {
