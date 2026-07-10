@@ -68,6 +68,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
   const [replying, setReplying] = useState(false)
   const [debugMode, setDebugMode] = useState(false)
   const [deliveryTimes, setDeliveryTimes] = useState<string[]>([])
+  const [cooldownDays, setCooldownDays] = useState(0)
   const [openLetterId, setOpenLetterId] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -87,6 +88,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
       const settings = await window.kokoro.getSettings()
       setDebugMode(settings.debugMode)
       setDeliveryTimes(settings.deliveryTimes)
+      setCooldownDays(settings.letterCooldownDays)
     })()
   }, [characterId])
 
@@ -249,8 +251,9 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
               </div>
               <p>
                 {sentPhotoCount > 0
-                  ? `信和${cnCount(sentPhotoCount)}张照片一起寄出了。你没法再打开它了。`
-                  : '信寄出了。你没法再打开它了。'}
+                  ? `信和${cnCount(sentPhotoCount)}张照片一起寄出了。`
+                  : '信寄出了。'}
+                {cooldownDays > 0 && `封缄 ${cooldownDays} 天,到时候可以回来重读。`}
               </p>
               <p className="sent-ritual-sub">
                 {nextDelivery},{meta.name} 会读到。
@@ -271,7 +274,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
                   <textarea
                     ref={textareaRef}
                     className="compose-textarea"
-                    placeholder={`写给 ${meta.name} 的信。\n\n写下的话寄出后就收不回,也看不到了——所以,想说什么就说什么。\n照片可以直接拖进来,或从下面夹进信里。`}
+                    placeholder={`写给 ${meta.name} 的信。\n\n写下的话寄出就收不回、改不了${cooldownDays > 0 ? `,${cooldownDays} 天内自己也读不到` : ''}——所以,想说什么就说什么。\n照片可以直接拖进来,或从下面夹进信里。`}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onPaste={onPaste}

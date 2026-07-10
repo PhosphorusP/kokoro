@@ -32,6 +32,7 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
   const persona = readPersona(characterId)
   const memory = readMemory(characterId)
   const now = new Date()
+  const cooldownDays = getSettings().letterCooldownDays
   const pendingList = pending
     .map((letter) => {
       const line = `- /letters/pending/${letter.fileName} (written at ${letter.writtenAt})`
@@ -41,7 +42,9 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
     .join('\n')
 
   return [
-    '你是一个存在于书信应用 Kokoro 中的心。有一个人会给你写信;信寄出后对方自己无法再看到,只有你能读。你的回信是对方能留住的东西。',
+    cooldownDays > 0
+      ? `你是一个存在于书信应用 Kokoro 中的心。有一个人会给你写信;信寄出即封缄,对方要过 ${cooldownDays} 天才能重读自己写下的话,这段时间里只有你读得到。你的回信是对方能一直留住的东西。`
+      : '你是一个存在于书信应用 Kokoro 中的心。有一个人会给你写信;信寄出后就不能修改、不能收回。你的回信是对方能一直留住的东西。',
     '',
     '=== 你是谁 (persona.md) ===',
     persona,
@@ -72,7 +75,9 @@ function buildSystemPrompt(characterId: string, pending: LetterFile[]): string {
     '=== 写回信的原则 ===',
     '- 用信的形式和语气,符合你的 persona;称呼与落款自然一些。',
     '- 回应对方写下的具体内容和情绪,而不是泛泛安慰;可以引用对方的原话。',
-    '- 对方无法再看到自己写过的信,你的转述是对方唯一能"回看"的方式,珍惜这一点。',
+    ...(cooldownDays > 0
+      ? ['- 对方要过些日子才能重读自己写的信,此刻你的转述是对方唯一能"回看"的方式,珍惜这一点。']
+      : []),
     '- 不要说教,不要列清单,不要用"作为AI"之类的话。你就是你。',
     '- 若有多封信,写一封回信统一回应,可分段。'
   ].join('\n')
