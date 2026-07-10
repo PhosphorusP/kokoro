@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { CharacterDetail } from '@shared/types'
+import type { CharacterDetail, LetterView } from '@shared/types'
 import { nextDeliveryInstant } from '@shared/deliveryTime'
 import { onAgentEvent } from '../bus'
 import ReplyReader from '../components/ReplyReader'
-import { daysUntil, describeInstant, formatDate } from '../time'
+import {
+  cnCount,
+  daysUntil,
+  describeInstant,
+  describeLetterDay,
+  formatTime,
+  localDateKey,
+  timeOfDayWord
+} from '../time'
 
 interface Props {
   characterId: string
@@ -11,6 +19,30 @@ interface Props {
 }
 
 type Tab = 'write' | 'replies' | 'sent'
+
+function groupLettersByDay(letters: LetterView[]): Array<{
+  key: string
+  label: string
+  letters: LetterView[]
+}> {
+  const groups: Array<{ key: string; label: string; letters: LetterView[] }> = []
+
+  for (const letter of letters) {
+    const key = localDateKey(letter.writtenAt)
+    const current = groups.at(-1)
+    if (current?.key === key) {
+      current.letters.push(letter)
+    } else {
+      groups.push({
+        key,
+        label: describeLetterDay(letter.writtenAt),
+        letters: [letter]
+      })
+    }
+  }
+
+  return groups
+}
 
 export default function CharacterView({ characterId, onBack }: Props): React.JSX.Element {
   const [detail, setDetail] = useState<CharacterDetail | null>(null)
@@ -75,6 +107,7 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
   const newReplies = detail.replies.filter((reply) => reply.isNew).length
   const nextDelivery =
     deliveryTimes.length > 0 ? describeInstant(nextDeliveryInstant(deliveryTimes)) : '明天'
+  const letterGroups = groupLettersByDay(detail.letters)
 
   return (
     <div className="view character-view" style={{ ['--accent' as string]: meta.color }}>
@@ -182,32 +215,46 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
               <p>还没有寄出过信。</p>
             </div>
           ) : (
-            detail.letters.map((letter) => (
-              <article key={letter.id} className="letter-card">
-                <header
-                  className={letter.locked ? 'letter-card-header' : 'letter-card-header openable'}
-                  onClick={() => {
-                    if (!letter.locked) {
-                      setOpenLetterId(openLetterId === letter.id ? null : letter.id)
-                    }
-                  }}
-                >
-                  <span className="letter-card-date">{formatDate(letter.writtenAt)}</span>
-                  <span className="letter-card-meta">
-                    {letter.excerptChars} 字 · {letter.replied ? '已回信' : '还没有回信'}
-                  </span>
-                  <span className="letter-card-lock">
-                    {letter.locked
-                      ? `封缄中 · ${daysUntil(letter.unlockAt)} 天后可以重读`
-                      : openLetterId === letter.id
-                        ? '收起'
-                        : '可以重读了'}
-                  </span>
+            letterGroups.map((group) => (
+              <section key={group.key} className="letter-group">
+                <header className="letter-group-header">
+                  <h3>{group.label}</h3>
+                  <span>共{cnCount(group.letters.length)}封</span>
                 </header>
-                {!letter.locked && openLetterId === letter.id && letter.content && (
-                  <div className="letter-card-body">{letter.content}</div>
-                )}
-              </article>
+                <div className="letter-group-list">
+                  {group.letters.map((letter) => (
+                    <article key={letter.id} className="letter-card">
+                      <header
+                        className={
+                          letter.locked ? 'letter-card-header' : 'letter-card-header openable'
+                        }
+                        onClick={() => {
+                          if (!letter.locked) {
+                            setOpenLetterId(openLetterId === letter.id ? null : letter.id)
+                          }
+                        }}
+                      >
+                        <span className="letter-card-date">
+                          {timeOfDayWord(letter.writtenAt)} {formatTime(letter.writtenAt)}
+                        </span>
+                        <span className="letter-card-meta">
+                          {letter.excerptChars} 字 · {letter.replied ? '已回信' : '还没有回信'}
+                        </span>
+                        <span className="letter-card-lock">
+                          {letter.locked
+                            ? `封缄中 · ${daysUntil(letter.unlockAt)} 天后可以重读`
+                            : openLetterId === letter.id
+                              ? '收起'
+                              : '可以重读了'}
+                        </span>
+                      </header>
+                      {!letter.locked && openLetterId === letter.id && letter.content && (
+                        <div className="letter-card-body">{letter.content}</div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
             ))
           )}
         </div>

@@ -14,6 +14,15 @@ export function formatDate(iso: string): string {
   return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+export function formatTime(iso: string): string {
+  const date = new Date(iso)
+  return date.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  })
+}
+
 export function daysUntil(iso: string): number {
   const diff = new Date(iso).getTime() - Date.now()
   return Math.max(0, Math.ceil(diff / (24 * 60 * 60 * 1000)))
@@ -43,6 +52,28 @@ export function formatLetterDate(iso: string): string {
     .map((digit) => CN_DIGIT[Number(digit)])
     .join('')
   return `${year}年${cnNumber(date.getMonth() + 1)}月${cnNumber(date.getDate())}日`
+}
+
+/** 本地自然日的稳定分组键,不受 UTC 日期边界影响 */
+export function localDateKey(iso: string | Date): string {
+  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** 寄出记录的日期标题,近期使用相对日期,更早的日期保留书信感 */
+export function describeLetterDay(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+  if (localDateKey(date) === localDateKey(now)) return '今天'
+
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (localDateKey(date) === localDateKey(yesterday)) return '昨天'
+
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${cnNumber(date.getMonth() + 1)}月${cnNumber(date.getDate())}日`
+  }
+  return formatLetterDate(iso)
 }
 
 /** 一天里的时段,如 "清晨"、"夜里" */
