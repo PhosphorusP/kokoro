@@ -140,6 +140,8 @@ export async function runReplyIfDue(
         sandbox: createCharacterSandbox(characterId),
         tools: [sendReplyTool],
         temperature: 0.7,
+        // 回信是异步后台任务,不在乎延迟;深度思考能让回信更贴合信的内容
+        thinking: true,
         onEvent
       })
 

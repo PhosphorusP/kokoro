@@ -33,6 +33,8 @@ export interface AgentRunOptions {
   sandbox: Sandbox
   tools: CustomTool[]
   temperature?: number
+  /** 开启深度思考(MiMo thinking 模式) */
+  thinking?: boolean
   onEvent: (event: AgentEvent) => void
   signal?: AbortSignal
 }
@@ -106,6 +108,7 @@ export async function runAgent(options: AgentRunOptions): Promise<ModelMessage[]
       messages: [{ role: 'system', content: options.system + budgetNote }, ...messages],
       tools: toolDefinitions,
       temperature: options.temperature,
+      thinking: options.thinking,
       signal: options.signal
     })
 
@@ -118,7 +121,13 @@ export async function runAgent(options: AgentRunOptions): Promise<ModelMessage[]
       return messages
     }
 
-    messages.push({ role: 'assistant', content, tool_calls: result.toolCalls })
+    // thinking 模式下,带 tool_calls 的 assistant 消息必须回传 reasoning_content
+    messages.push({
+      role: 'assistant',
+      content,
+      tool_calls: result.toolCalls,
+      ...(result.reasoning ? { reasoning_content: result.reasoning } : {})
+    })
 
     for (const toolCall of result.toolCalls) {
       const { output, ok } = await runToolCall(toolCall, options)
