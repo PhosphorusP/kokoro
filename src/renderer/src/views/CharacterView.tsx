@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CharacterDetail } from '@shared/types'
 import { nextDeliveryInstant } from '@shared/deliveryTime'
 import { onAgentEvent } from '../bus'
-import { renderMarkdown } from '../markdown'
-import { daysUntil, describeInstant, formatDate, formatDateTime } from '../time'
+import ReplyReader from '../components/ReplyReader'
+import { daysUntil, describeInstant, formatDate } from '../time'
 
 interface Props {
   characterId: string
@@ -52,11 +52,11 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
     })
   }, [characterId, refresh])
 
-  useEffect(() => {
-    if (tab === 'replies' && detail?.replies.some((reply) => reply.isNew)) {
-      void window.kokoro.markRepliesSeen(characterId)
-    }
-  }, [tab, detail, characterId])
+  // 拆开一封新回信时才算"读过"
+  const markSeen = useCallback(async () => {
+    await window.kokoro.markRepliesSeen(characterId)
+    void refresh()
+  }, [characterId, refresh])
 
   const send = async (): Promise<void> => {
     const content = draft.trim()
@@ -156,34 +156,24 @@ export default function CharacterView({ characterId, onBack }: Props): React.JSX
         </div>
       )}
 
-      {tab === 'replies' && (
-        <div className="list-pane">
-          {detail.replies.length === 0 ? (
+      {tab === 'replies' &&
+        (detail.replies.length === 0 ? (
+          <div className="list-pane">
             <div className="empty-state">
               <p>还没有回信。</p>
               <p className="empty-state-sub">
                 写下第一封信,{meta.name} 会在{nextDelivery}回给你。
               </p>
             </div>
-          ) : (
-            detail.replies.map((reply) => (
-              <article key={reply.id} className={reply.isNew ? 'reply-card new' : 'reply-card'}>
-                <header className="reply-card-header">
-                  <span className="reply-card-seal" aria-hidden>
-                    {meta.name.slice(0, 1)}
-                  </span>
-                  <span className="reply-card-date">{formatDateTime(reply.createdAt)}</span>
-                  {reply.isNew && <span className="badge">新</span>}
-                </header>
-                <div
-                  className="reply-card-body markdown"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(reply.content) }}
-                />
-              </article>
-            ))
-          )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <ReplyReader
+            meta={meta}
+            replies={detail.replies}
+            letters={detail.letters}
+            onOpened={() => void markSeen()}
+          />
+        ))}
 
       {tab === 'sent' && (
         <div className="list-pane">

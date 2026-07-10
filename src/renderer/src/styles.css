@@ -173,7 +173,10 @@ input {
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 20px;
   overflow-y: auto;
-  padding: 4px;
+  /* 负 margin + 等量 padding:内容位置不变,给卡片阴影留出不被裁切的空间。
+     顶部只扩 12px,避免滚动时卡片贴到页头文字 */
+  margin: -12px -24px -24px;
+  padding: 16px 28px 28px;
 }
 
 .character-card {
@@ -528,45 +531,351 @@ input {
   color: var(--ink-faint);
 }
 
-.reply-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 22px 26px;
-  box-shadow: 0 1px 3px rgba(61, 53, 41, 0.06);
+/* ---------- 回信阅读 ---------- */
+
+.reply-reader {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* 冲出 .view 的内边距:滚动区撑满窗口宽度、贴到底边,鼠标在哪都能滚 */
+  margin: 0 calc(50% - 50vw) -32px;
 }
 
-.reply-card.new {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-}
-
-.reply-card-header {
+.reply-nav {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  justify-content: center;
+  gap: 18px;
+  padding: 2px 0 0;
 }
 
-.reply-card-seal {
-  width: 28px;
-  height: 28px;
+.reply-nav-button {
+  background: transparent;
+  border: none;
+  color: var(--ink-faint);
+  font-size: 0.86rem;
+  padding: 4px 10px;
+  border-radius: 8px;
+  transition: color 0.15s ease;
+}
+
+.reply-nav-button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.reply-nav-button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.reply-nav-pos {
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.reply-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  /* 顶部留足空间,静止时信纸/信封的阴影不被滚动边界切掉;
+     滚动时内容在滚动口边缘被裁是正常行为,不要用负 margin 扩到导航下面 */
+  padding: 24px 48px 40px;
+}
+
+/* 封着的信 */
+
+.reply-envelope {
+  position: relative;
+  margin: auto;
+  width: min(430px, 100%);
+  padding: 74px 40px 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(175deg, #fbf7ef 0%, #f3ecdd 100%);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow:
+    0 1px 2px rgba(61, 53, 41, 0.08),
+    0 14px 34px rgba(61, 53, 41, 0.12);
+  overflow: hidden;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.reply-envelope:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 2px 4px rgba(61, 53, 41, 0.08),
+    0 20px 44px rgba(61, 53, 41, 0.16);
+}
+
+.reply-envelope-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 96px;
+  background: linear-gradient(180deg, #f0e8d7 30%, #e3d8c1 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 1px 1px rgba(61, 53, 41, 0.12));
+  transform-origin: top center;
+  transition: transform 0.7s cubic-bezier(0.34, 1.2, 0.5, 1);
+}
+
+.reply-envelope.opening .reply-envelope-flap {
+  transform: scaleY(-0.25);
+}
+
+.reply-envelope-seal {
+  position: relative;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: var(--accent);
+  background: radial-gradient(
+    circle at 36% 32%,
+    color-mix(in srgb, var(--accent) 72%, #fff) 0%,
+    var(--accent) 45%,
+    color-mix(in srgb, var(--accent) 70%, #000) 100%
+  );
   color: #fffdf8;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.82rem;
+  font-size: 1.2rem;
+  box-shadow:
+    0 2px 6px rgba(61, 53, 41, 0.3),
+    inset 0 0 0 4px color-mix(in srgb, var(--accent) 80%, #000 8%);
+  transition:
+    transform 0.7s ease,
+    opacity 0.7s ease;
 }
 
-.reply-card-date {
+.reply-envelope.opening .reply-envelope-seal {
+  transform: translateY(10px) rotate(14deg) scale(0.9);
+  opacity: 0;
+}
+
+.reply-envelope-title {
+  margin-top: 8px;
+  font-size: 1.02rem;
+  color: var(--ink);
+  letter-spacing: 0.06em;
+}
+
+.reply-envelope-hint {
   color: var(--ink-faint);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  animation: breathe 2.6s ease-in-out infinite;
 }
 
-.reply-card-body {
-  line-height: 1.9;
-  font-size: 0.97rem;
+/* 摊开的信纸 */
+
+.reply-sheet {
+  width: min(620px, 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 253, 248, 0) 0%, rgba(236, 229, 216, 0.3) 100%),
+    var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px 4px 3px 3px;
+  padding: 34px 44px 40px;
+  box-shadow:
+    0 1px 2px rgba(61, 53, 41, 0.06),
+    0 10px 30px rgba(61, 53, 41, 0.1);
+  animation: sheetIn 0.6s ease-out;
+}
+
+@keyframes sheetIn {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.reply-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+}
+
+.reply-sheet-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 32%,
+    color-mix(in srgb, var(--accent) 72%, #fff) 0%,
+    var(--accent) 50%,
+    color-mix(in srgb, var(--accent) 70%, #000) 100%
+  );
+  color: #fffdf8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  box-shadow: 0 1px 3px rgba(61, 53, 41, 0.25);
+}
+
+.reply-sheet-date {
+  color: var(--ink-faint);
+  font-size: 0.84rem;
+  letter-spacing: 0.1em;
+}
+
+.reply-sheet-body {
+  line-height: 36px;
+  font-size: 1rem;
+  /* 格线画在正文自己身上,从第一行文字下方开始,与行高严格对齐 */
+  background: repeating-linear-gradient(
+    transparent,
+    transparent 35px,
+    #f0e9dc 35px,
+    #f0e9dc 36px
+  );
+}
+
+/* 段间距取整行(36px),让文字始终落在格线上 */
+.reply-sheet-body.markdown p,
+.reply-sheet-body.markdown ul,
+.reply-sheet-body.markdown ol,
+.reply-sheet-body.markdown blockquote {
+  margin: 0 0 36px;
+}
+
+.reply-sheet-body.markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.reply-sheet-body.markdown h1,
+.reply-sheet-body.markdown h2,
+.reply-sheet-body.markdown h3 {
+  margin: 0 0 36px;
+  line-height: 36px;
+}
+
+/* 这封回信回的信 */
+
+.reply-covers {
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.reply-covers-caption {
+  align-self: stretch;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.reply-covers-caption::before,
+.reply-covers-caption::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--line);
+}
+
+.reply-covers-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.cover-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 10px 12px;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.cover-chip.openable:hover {
+  border-color: var(--ink-faint);
+  background: color-mix(in srgb, var(--card) 60%, var(--paper-deep));
+}
+
+.cover-chip.openable.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--card);
+}
+
+.cover-chip.locked {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.cover-chip-seal {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 78%, #000 10%);
+}
+
+.cover-chip.locked .cover-chip-seal {
+  background: var(--ink-faint);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink-faint) 80%, #000 10%);
+}
+
+.cover-chip-date {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.cover-chip-state {
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+}
+
+.reply-covers-letter {
+  align-self: stretch;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 22px 18px;
+  animation: sheetIn 0.4s ease-out;
+}
+
+.reply-covers-letter-caption {
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  text-align: center;
+  padding-bottom: 10px;
+}
+
+.reply-covers-letter-body {
+  white-space: pre-wrap;
+  line-height: 1.85;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
 }
 
 .letter-card {

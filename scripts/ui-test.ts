@@ -28,10 +28,34 @@ async function main(): Promise<void> {
   await page.waitForSelector('.tabs', { timeout: 10000 })
   await page.screenshot({ path: `${SHOTS}/2-character-default.png` })
 
-  // 回信页
+  // 回信页(有新回信:先是封着的信封)
   await page.click('.tab:nth-child(2)')
-  await page.waitForSelector('.reply-card', { timeout: 5000 })
-  await page.screenshot({ path: `${SHOTS}/3-replies.png` })
+  await page.waitForSelector('.reply-envelope', { timeout: 5000 })
+  await page.screenshot({ path: `${SHOTS}/3-reply-sealed.png` })
+
+  // 拆开封蜡:信纸 + 对应发信(封缄状态)
+  await page.click('.reply-envelope')
+  await page.waitForSelector('.reply-sheet', { timeout: 5000 })
+  await page.waitForSelector('.cover-chip', { timeout: 5000 })
+  await page.waitForTimeout(800) // 等信纸淡入动画结束
+  await page.screenshot({ path: `${SHOTS}/3b-reply-open.png` })
+
+  // 滚动到信纸中段:检查内容不会叠到导航行上
+  await page.evaluate(() => {
+    document.querySelector('.reply-scroll')?.scrollTo({ top: 300 })
+  })
+  await page.screenshot({ path: `${SHOTS}/3b2-reply-scrolled.png` })
+  await page.evaluate(() => {
+    document.querySelector('.reply-scroll')?.scrollTo({ top: 0 })
+  })
+
+  // 翻到更早的一封回信(也是未拆的,拆开)
+  await page.click('.reply-nav-button:first-child')
+  await page.waitForSelector('.reply-envelope', { timeout: 5000 })
+  await page.click('.reply-envelope')
+  await page.waitForSelector('.reply-sheet', { timeout: 5000 })
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: `${SHOTS}/3c-reply-earlier.png` })
 
   // 寄出的信(封缄状态)
   await page.click('.tab:nth-child(3)')

@@ -97,8 +97,24 @@ async function main(): Promise<void> {
   await page.click('.view-header .ghost-button') // 回首页
   await page.waitForSelector('.home-title', { timeout: 5000 })
   await page.click('.character-card:not(.new-character-card)')
-  await page.waitForSelector('.reply-card', { timeout: 10000 })
+
+  // 新回信先是一只封着火漆的信封
+  await page.waitForSelector('.reply-envelope', { timeout: 10000 })
+  await shot(page, 'reply-sealed')
+
+  // 拆开封蜡:信纸 + 下方对应的发信(封缄状态)
+  await page.click('.reply-envelope')
+  await page.waitForSelector('.reply-sheet', { timeout: 5000 })
+  await page.waitForSelector('.cover-chip', { timeout: 5000 })
+  await page.waitForTimeout(900) // 等信纸淡入动画结束
   await shot(page, 'reply')
+
+  // 滚到底:信纸末尾 + 下方别着的、它回应的那封信(封缄状态)
+  await page.evaluate(() => {
+    const scroll = document.querySelector('.reply-scroll')
+    scroll?.scrollTo({ top: scroll.scrollHeight })
+  })
+  await shot(page, 'reply-covers')
 
   // 6. 寄出的信(封缄中)
   await page.click('.tab:nth-child(3)')

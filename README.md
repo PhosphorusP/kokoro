@@ -32,9 +32,17 @@
 
 ![寄出](docs/screenshots/sent-ritual.png)
 
-第二天,她读了信,回给你一封可以留住的:
+第二天,她的回信抵达——先是一只封着火漆的信封:
+
+![回信抵达](docs/screenshots/reply-sealed.png)
+
+拆开,是一封可以留住的信:
 
 ![回信](docs/screenshots/reply.png)
+
+信的末尾,别着它回应的那封信——还在封缄中:
+
+![对应的发信](docs/screenshots/reply-covers.png)
 
 寄出的信在封缄期里只剩一行日期和字数:
 

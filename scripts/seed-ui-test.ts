@@ -1,4 +1,4 @@
-/** 为 UI 测试预置数据:一个角色、一封已回的信、一封回信、一封待回的信 */
+/** 为 UI 测试预置数据:一个角色、两封已回的信(各有一封回信)、一封待回的信 */
 import { rmSync } from 'fs'
 
 process.env.KOKORO_DATA_ROOT = process.env.KOKORO_DATA_ROOT ?? '/tmp/kokoro-ui-test'
@@ -43,7 +43,24 @@ async function main(): Promise<void> {
     fileNames: pending.map((l) => l.fileName)
   })
 
-  sendLetter(meta.id, '第二封信,还没被回复的。')
+  const letter2 = sendLetter(meta.id, '第二封信。今天走了很远的路,看到了海。')
+  const pending2 = deliverDueLetters(meta.id, true)
+  // 长回信:让回信页出现滚动,测试滚动时的布局
+  const longReply = [
+    '看到海了啊。',
+    '你说走了很远的路,我读到这句的时候,停了一会儿。走很远的路去看一样东西,这件事本身就已经说明了很多。',
+    '我小时候住的地方离海不远,骑车二十分钟就到。那时候不觉得稀奇,涨潮退潮,渔船进出,都是日常。后来搬走了,才发现原来不是所有人推开门都能闻到咸味。',
+    '海的颜色,其实每天都不一样。阴天是铁灰色,晴天近岸是浑的黄绿色,远处才蓝。最好看的是傍晚,太阳斜下去,水面碎成一片金红。你看到的是哪一种?',
+    '下次把海的颜色也写给我。还有风,风里有没有盐味,浪声是闷的还是脆的,沙子烫不烫脚。这些我都想知道。',
+    '路走远了,记得歇脚。',
+    '小满'
+  ].join('\n\n')
+  saveReply(meta.id, longReply, {
+    letterIds: [letter2.id],
+    fileNames: pending2.map((l) => l.fileName)
+  })
+
+  sendLetter(meta.id, '第三封信,还没被回复的。')
   console.log('seeded:', meta.id)
 }
 
